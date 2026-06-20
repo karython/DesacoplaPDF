@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Desacopla PDF — Separador de Músicas</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+      :root {
+        --azul: #1c46ae;
+        --azul-claro: #e8eefb;
+        --azul-claro2: #d2def6;
+        --texto: #1a1f2b;
+        --texto-suave: #5b6473;
+        --branco: #ffffff;
+        --borda: #d8e1f5;
+        --erro: #c0392b;
+        --sucesso: #1e8e5a;
+        --sombra: 0 4px 16px rgba(28, 70, 174, 0.08);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          Roboto,
+          sans-serif;
+        background: linear-gradient(180deg, var(--azul-claro) 0%, #f6f9ff 100%);
+        color: var(--texto);
+        min-height: 100vh;
+        padding: 32px 16px 80px;
+      }
+      .container {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+      header h1 {
+        color: var(--azul);
+        font-size: 28px;
+        margin: 0 0 6px;
+        letter-spacing: -0.3px;
+      }
+      header p {
+        color: var(--texto-suave);
+        margin: 0;
+        font-size: 15px;
+      }
+      .card {
+        background: var(--branco);
+        border-radius: 16px;
+        padding: 28px;
+        box-shadow: var(--sombra);
+        border: 1px solid var(--borda);
+        margin-bottom: 20px;
+      }
+      .card h2 {
+        font-size: 16px;
+        color: var(--azul);
+        margin: 0 0 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .step-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--azul);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      /* Upload */
+      .dropzone {
+        border: 2px dashed var(--azul-claro2);
+        border-radius: 12px;
+        padding: 28px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        background: var(--azul-claro);
+      }
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--azul);
+        background: #dce6fa;
+      }
+      .dropzone svg {
+        margin-bottom: 8px;
+      }
+      .dropzone .titulo-drop {
+        font-weight: 600;
+        color: var(--azul);
+        font-size: 15px;
+      }
+      .dropzone .sub-drop {
+        color: var(--texto-suave);
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      #fileInput {
+        display: none;
+      }
+      .arquivo-info {
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--azul-claro);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+      }
+      .arquivo-info .nome {
+        font-weight: 600;
+        flex: 1;
+        word-break: break-all;
+      }
+      .arquivo-info button {
+        background: none;
+        border: none;
+        color: var(--erro);
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      /* Options */
+      .opcoes-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 600px) {
+        .opcoes-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .opcao-grupo label.titulo-opcao {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--texto-suave);
+        margin-bottom: 8px;
+      }
+      .radio-pill {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .radio-pill label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--borda);
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 14px;
+        transition: all 0.12s ease;
+      }
+      .radio-pill input {
+        accent-color: var(--azul);
+      }
+      .radio-pill label:hover {
+        background: var(--azul-claro);
+      }
+      .radio-pill input:checked + span {
+        color: var(--azul);
+        font-weight: 600;
+      }
+      .radio-pill label:has(input:checked) {
+        border-color: var(--azul);
+        background: var(--azul-claro);
+      }
+      textarea#listaManual {
+        width: 100%;
+        min-height: 90px;
+        border: 1px solid var(--borda);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-family: "Courier New", monospace;
+        font-size: 13px;
+        resize: vertical;
+        margin-top: 12px;
+        display: none;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--texto-suave);
+        margin-top: 6px;
+        display: none;
+      }
+      /* Buttons */
+      .btn {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: none;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .btn-primary {
+        background: var(--azul);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: #163a8f;
+      }
+      .btn-primary:disabled {
+        background: #a9b9de;
+        cursor: not-allowed;
+      }
+      .btn-success {
+        background: var(--sucesso);
+        color: #fff;
+      }
+      .btn-success:hover {
+        background: #176f47;
+      }
+      /* Progress / log */
+      #progressoArea {
+        display: none;
+      }
+      .barra-bg {
+        background: var(--azul-claro);
+        border-radius: 8px;
+        height: 10px;
+        overflow: hidden;
+        margin-bottom: 10px;
+      }
+      .barra-fill {
+        background: var(--azul);
+        height: 100%;
+        width: 0%;
+        transition: width 0.2s ease;
+      }
+      .log {
+        max-height: 220px;
+        overflow-y: auto;
+        font-size: 13px;
+        border-top: 1px solid var(--borda);
+        margin-top: 14px;
+        padding-top: 10px;
+      }
+      .log .linha {
+        padding: 5px 0;
+        color: var(--texto-suave);
+        display: flex;
+        gap: 8px;
+      }
+      .log .linha .num {
+        color: var(--azul);
+        font-weight: 600;
+        min-width: 22px;
+      }
+      .status-texto {
+        font-size: 14px;
+        color: var(--texto-suave);
+        margin-bottom: 10px;
+      }
+      #resultadoArea {
+        display: none;
+        text-align: center;
+      }
+      #resultadoArea .icone-ok {
+        font-size: 40px;
+        margin-bottom: 8px;
+      }
+      #erroArea {
+        display: none;
+        background: #fdedec;
+        border: 1px solid #f1b8b0;
+        color: var(--erro);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        margin-top: 14px;
+      }
+      footer {
+        text-align: center;
+        color: var(--texto-suave);
+        font-size: 12px;
+        margin-top: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Desacopla PDF</h1>
+        <p>
+          Separe seu caderno de músicas em arquivos individuais, renomeie e
+          baixe tudo em um zip.
+        </p>
+      </header>
+
+      <!-- PASSO 1: UPLOAD -->
+      <div class="card">
+        <h2><span class="step-num">1</span> Envie o PDF do caderno</h2>
+        <div class="dropzone" id="dropzone">
+          <svg
+            width="36"
+            height="36"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#1C46AE"
+            stroke-width="1.6"
+          >
+            <path
+              d="M12 16V4M12 4l-4 4M12 4l4 4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <div class="titulo-drop">Clique ou arraste o PDF aqui</div>
+          <div class="sub-drop">Apenas arquivos .pdf</div>
+        </div>
+        <input type="file" id="fileInput" accept="application/pdf" />
+        <div class="arquivo-info" id="arquivoInfo" style="display: none">
+          <span>📄</span>
+          <span class="nome" id="nomeArquivo"></span>
+          <button id="removerArquivo">remover</button>
+        </div>
+      </div>
+
+      <!-- PASSO 2: OPÇÕES -->
+      <div class="card">
+        <h2><span class="step-num">2</span> Como separar e renomear</h2>
+        <div class="opcoes-grid">
+          <div class="opcao-grupo">
+            <label class="titulo-opcao">Separar músicas por:</label>
+            <div class="radio-pill">
+              <label
+                ><input
+                  type="radio"
+                  name="modoSeparacao"
+                  value="auto"
+                  checked
+                /><span>Detecção automática de título</span></label
+              >
+              <label
+                ><input type="radio" name="modoSeparacao" value="manual" /><span
+                  >Lista manual de páginas</span
+                ></label
+              >
+            </div>
+            <textarea
+              id="listaManual"
+              placeholder="1;Asa Branca&#10;4;Garota de Ipanema&#10;9;Águas de Março"
+            ></textarea>
+            <div class="hint" id="hintManual">
+              Uma música por linha: <b>página;título</b> (página onde a música
+              começa)
+            </div>
+          </div>
+          <div class="opcao-grupo">
+            <label class="titulo-opcao">Renomear arquivos por:</label>
+            <div class="radio-pill">
+              <label
+                ><input
+                  type="radio"
+                  name="modoNome"
+                  value="numero"
+                  checked
+                /><span>Apenas número (01.pdf)</span></label
+              >
+              <label
+                ><input type="radio" name="modoNome" value="nome" /><span
+                  >Apenas nome (asa_branca.pdf)</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="modoNome" value="ambos" /><span
+                  >Número e nome (01_asa_branca.pdf)</span
+                ></label
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASSO 3: PROCESSAR -->
+      <div class="card">
+        <h2><span class="step-num">3</span> Extrair músicas</h2>
+        <button class="btn btn-primary" id="btnProcessar" disabled>
+          Selecione um PDF para continuar
+        </button>
+
+        <div id="progressoArea">
+          <div class="status-texto" id="statusTexto">Processando...</div>
+          <div class="barra-bg">
+            <div class="barra-fill" id="barraFill"></div>
+          </div>
+          <div class="log" id="logArea"></div>
+        </div>
+
+        <div id="erroArea"></div>
+
+        <div id="resultadoArea">
+          <div class="icone-ok">✅</div>
+          <div class="status-texto" id="resultadoTexto"></div>
+          <button class="btn btn-success" id="btnBaixar">
+            ⬇️ Baixar ZIP com as músicas
+          </button>
+        </div>
+      </div>
+
+      <footer>
+        Tudo é processado no seu navegador — nenhum arquivo é enviado para
+        servidores.
+      </footer>
+    </div>
+
+    <script>
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+      const { PDFDocument } = PDFLib;
+
+      let arquivoPDF = null; // File
+      let bytesOriginal = null; // ArrayBuffer
+      let zipFinal = null; // Blob do zip pronto
+
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("fileInput");
+      const arquivoInfo = document.getElementById("arquivoInfo");
+      const nomeArquivo = document.getElementById("nomeArquivo");
+      const removerArquivo = document.getElementById("removerArquivo");
+      const btnProcessar = document.getElementById("btnProcessar");
+      const listaManual = document.getElementById("listaManual");
+      const hintManual = document.getElementById("hintManual");
+
+      document.querySelectorAll('input[name="modoSeparacao"]').forEach((r) => {
+        r.addEventListener("change", () => {
+          const manual =
+            document.querySelector('input[name="modoSeparacao"]:checked')
+              .value === "manual";
+          listaManual.style.display = manual ? "block" : "none";
+          hintManual.style.display = manual ? "block" : "none";
+        });
+      });
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () =>
+        dropzone.classList.remove("dragover"),
+      );
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files.length)
+          carregarArquivo(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files.length) carregarArquivo(e.target.files[0]);
+      });
+
+      removerArquivo.addEventListener("click", () => {
+        arquivoPDF = null;
+        bytesOriginal = null;
+        arquivoInfo.style.display = "none";
+        dropzone.style.display = "block";
+        btnProcessar.disabled = true;
+        btnProcessar.textContent = "Selecione um PDF para continuar";
+        resetarUI();
+      });
+
+      function carregarArquivo(file) {
+        if (
+          file.type !== "application/pdf" &&
+          !file.name.toLowerCase().endsWith(".pdf")
+        ) {
+          mostrarErro("Por favor, envie um arquivo .pdf");
+          return;
+        }
+        arquivoPDF = file;
+        nomeArquivo.textContent = file.name;
+        arquivoInfo.style.display = "flex";
+        dropzone.style.display = "none";
+        btnProcessar.disabled = false;
+        btnProcessar.textContent = "Extrair músicas";
+        resetarUI();
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          bytesOriginal = reader.result;
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function resetarUI() {
+        document.getElementById("progressoArea").style.display = "none";
+        document.getElementById("resultadoArea").style.display = "none";
+        document.getElementById("erroArea").style.display = "none";
+        document.getElementById("logArea").innerHTML = "";
+        document.getElementById("barraFill").style.width = "0%";
+        zipFinal = null;
+      }
+
+      function mostrarErro(msg) {
+        const el = document.getElementById("erroArea");
+        el.style.display = "block";
+        el.textContent = "⚠️ " + msg;
+      }
+
+      function logLinha(num, texto) {
+        const log = document.getElementById("logArea");
+        const div = document.createElement("div");
+        div.className = "linha";
+        div.innerHTML = `<span class="num">${num}</span><span>${texto}</span>`;
+        log.appendChild(div);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function slugify(texto) {
+        texto = texto.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+        texto = texto.replace(/[^\w\s-]/g, "").trim();
+        texto = texto.replace(/[\s_-]+/g, "_");
+        return texto ? texto.substring(0, 60) : "musica";
+      }
+
+      function pareceTitulo(linha) {
+        linha = linha.trim();
+        if (!linha) return false;
+        if (linha.length < 3 || linha.length > 60) return false;
+        if (/^[\d\W]+$/.test(linha)) return false;
+        const palavras = linha.split(/\s+/);
+        const acordeRegex =
+          /^[A-G](#|b)?(m|maj|sus|dim|aug|add)?\d*(\/[A-G])?$/;
+        const cifraLike = palavras.filter((p) => acordeRegex.test(p)).length;
+        if (palavras.length && cifraLike / palavras.length > 0.6) return false;
+        return true;
+      }
+
+      async function extrairTextoPaginas(arrayBuffer) {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) })
+          .promise;
+        const textosPorPagina = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          // Agrupa itens em linhas aproximadas pela posição Y
+          const linhasMap = new Map();
+          content.items.forEach((item) => {
+            const y = Math.round(item.transform[5]);
+            if (!linhasMap.has(y)) linhasMap.set(y, []);
+            linhasMap.get(y).push(item.str);
+          });
+          const ys = Array.from(linhasMap.keys()).sort((a, b) => b - a); // topo primeiro
+          const linhas = ys
+            .map((y) => linhasMap.get(y).join(" ").trim())
+            .filter(Boolean);
+          textosPorPagina.push(linhas);
+        }
+        return textosPorPagina;
+      }
+
+      function detectarInicios(textosPorPagina) {
+        const inicios = [];
+        textosPorPagina.forEach((linhas, idx) => {
+          const titulo = linhas.find((l) => pareceTitulo(l));
+          if (titulo) inicios.push({ pagina: idx, titulo: titulo });
+        });
+        return inicios;
+      }
+
+      function parsearListaManual(texto, totalPaginas) {
+        const linhas = texto
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith("#"));
+        const musicas = [];
+        for (const linha of linhas) {
+          const partes = linha.split(";");
+          if (partes.length < 2) continue;
+          const pagina = parseInt(partes[0].trim(), 10) - 1;
+          const titulo = partes.slice(1).join(";").trim();
+          if (isNaN(pagina) || pagina < 0 || pagina >= totalPaginas) continue;
+          musicas.push({ pagina, titulo });
+        }
+        musicas.sort((a, b) => a.pagina - b.pagina);
+        return musicas;
+      }
+
+      function montarNomeArquivo(idx, titulo, modoNome, largura) {
+        const numero = String(idx + 1).padStart(largura, "0");
+        const slug = slugify(titulo || `musica_${idx + 1}`);
+        if (modoNome === "numero") return `${numero}.pdf`;
+        if (modoNome === "nome") return `${slug}.pdf`;
+        return `${numero}_${slug}.pdf`;
+      }
+
+      btnProcessar.addEventListener("click", async () => {
+        resetarUI();
+        if (!bytesOriginal) {
+          mostrarErro("Aguarde o arquivo carregar e tente novamente.");
+          return;
+        }
+
+        document.getElementById("progressoArea").style.display = "block";
+        document.getElementById("statusTexto").textContent = "Lendo o PDF...";
+        btnProcessar.disabled = true;
+
+        try {
+          const modoSeparacao = document.querySelector(
+            'input[name="modoSeparacao"]:checked',
+          ).value;
+          const modoNome = document.querySelector(
+            'input[name="modoNome"]:checked',
+          ).value;
+
+          const srcDoc = await PDFDocument.load(bytesOriginal.slice(0));
+          const totalPaginas = srcDoc.getPageCount();
+
+          let musicas = [];
+
+          if (modoSeparacao === "auto") {
+            document.getElementById("statusTexto").textContent =
+              "Detectando títulos das músicas...";
+            const textosPorPagina = await extrairTextoPaginas(bytesOriginal);
+            musicas = detectarInicios(textosPorPagina);
+            if (musicas.length === 0) {
+              throw new Error(
+                'Não foi possível detectar nenhum título automaticamente. Tente o modo "Lista manual de páginas".',
+              );
+            }
+          } else {
+            musicas = parsearListaManual(listaManual.value, totalPaginas);
+            if (musicas.length === 0) {
+              throw new Error(
+                'A lista manual está vazia ou em formato inválido. Use o formato "página;título" por linha.',
+              );
+            }
+          }
+
+          document.getElementById("statusTexto").textContent =
+            `Gerando ${musicas.length} arquivo(s)...`;
+          document.getElementById("barraFill").style.width = "10%";
+
+          const zip = new JSZip();
+          const largura = Math.max(2, String(musicas.length).length);
+
+          for (let i = 0; i < musicas.length; i++) {
+            const inicio = musicas[i].pagina;
+            const fim =
+              i + 1 < musicas.length
+                ? musicas[i + 1].pagina - 1
+                : totalPaginas - 1;
+
+            const novoDoc = await PDFDocument.create();
+            const indices = [];
+            for (let p = inicio; p <= fim; p++) indices.push(p);
+            const paginasCopiadas = await novoDoc.copyPages(srcDoc, indices);
+            paginasCopiadas.forEach((p) => novoDoc.addPage(p));
+
+            const bytes = await novoDoc.save();
+            const nomeArquivo = montarNomeArquivo(
+              i,
+              musicas[i].titulo,
+              modoNome,
+              largura,
+            );
+            zip.file(nomeArquivo, bytes);
+
+            logLinha(
+              i + 1,
+              `${nomeArquivo}  (páginas ${inicio + 1}–${fim + 1})`,
+            );
+            document.getElementById("barraFill").style.width =
+              `${10 + Math.round(((i + 1) / musicas.length) * 85)}%`;
+          }
+
+          document.getElementById("statusTexto").textContent =
+            "Compactando arquivos...";
+          zipFinal = await zip.generateAsync({ type: "blob" });
+          document.getElementById("barraFill").style.width = "100%";
+
+          document.getElementById("resultadoTexto").textContent =
+            `${musicas.length} música(s) extraída(s) com sucesso!`;
+          document.getElementById("resultadoArea").style.display = "block";
+        } catch (err) {
+          console.error(err);
+          mostrarErro(err.message || "Ocorreu um erro ao processar o PDF.");
+        } finally {
+          btnProcessar.disabled = false;
+        }
+      });
+
+      document.getElementById("btnBaixar").addEventListener("click", () => {
+        if (!zipFinal) return;
+        const url = URL.createObjectURL(zipFinal);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "musicas_separadas.zip";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    </script>
+  </body>
+</html>
